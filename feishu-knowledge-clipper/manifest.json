@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "飞书知识捕手",
+  "version": "1.0.0",
+  "description": "一键归档飞书文档到知识库",
+  "permissions": [
+    "storage",
+    "webRequest",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://*.feishu.cn/*",
+    "https://open.feishu.cn/*",
+    "http://localhost:53124/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.feishu.cn/docx/*",
+        "https://*.feishu.cn/sheets/*",
+        "https://*.feishu.cn/mindnote/*",
+        "https://*.feishu.cn/base/*",
+        "https://*.feishu.cn/wiki/*"
+      ],
+      "js": ["content.js"],
+      "css": ["styles.css"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

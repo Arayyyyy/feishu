@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞书OAuth测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 2px solid #00d6b9;
+            padding-bottom: 10px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .section h2 {
+            margin-top: 0;
+            color: #00d6b9;
+        }
+        button {
+            background-color: #00d6b9;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #00b89f;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .info {
+            background-color: #e3f2fd;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .step {
+            display: none;
+        }
+        .step.active {
+            display: block;
+        }
+        .config-input {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>飞书OAuth 2.0 授权测试</h1>
+
+        <div class="section">
+            <h2>配置</h2>
+            <label>App ID:</label>
+            <input type="text" id="appId" class="config-input" placeholder="cli_xxxxxxxxxx" value="cli_a9d938050af81cc9">
+            <br>
+            <label>App Secret:</label>
+            <input type="password" id="appSecret" class="config-input" placeholder="应用密钥">
+            <br>
+            <label>重定向 URI:</label>
+            <input type="text" id="redirectUri" class="config-input" value="http://localhost:53124/callback.html">
+            <br>
+            <button onclick="startOAuth()">开始授权</button>
+        </div>
+
+        <div class="section">
+            <h2>授权流程状态</h2>
+            <div id="status" class="info">等待开始授权...</div>
+        </div>
+
+        <div class="section">
+            <h2>步骤详情</h2>
+            
+            <div id="step1" class="step">
+                <h3>步骤1: 获取授权码</h3>
+                <div id="step1Info"></div>
+            </div>
+
+            <div id="step2" class="step">
+                <h3>步骤2: 用授权码换取 access_token</h3>
+                <div id="step2Info"></div>
+            </div>
+
+            <div id="step3" class="step">
+                <h3>步骤3: 获取用户信息</h3>
+                <div id="step3Info"></div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>完整日志</h2>
+            <pre id="log"></pre>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            OAUTH_URL: 'https://open.feishu.cn/open-apis/authen/v1/authorize',
+            TOKEN_URL: 'https://open.feishu.cn/open-apis/authen/v1/oidc/access_token',
+            USER_INFO_URL: 'https://open.feishu.cn/open-apis/authen/v1/user_info',
+            SCOPES: ['wiki:wiki:readonly', 'wiki:wiki', 'drive:drive:readonly', 'drive:drive']
+        };
+
+        let authState = null;
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+            logDiv.textContent = `[${timestamp}] ${prefix} ${message}\n` + logDiv.textContent;
+        }
+
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = type;
+            statusDiv.textContent = message;
+        }
+
+        function showStep(stepNum) {
+            document.querySelectorAll('.step').forEach((step, index) => {
+                step.classList.toggle('active', index + 1 === stepNum);
+            });
+        }
+
+        function generateRandomState() {
+            return Math.random().toString(36).substring(2, 15) + 
+                   Math.random().toString(36).substring(2, 15);
+        }
+
+        function startOAuth() {
+            const appId = document.getElementById('appId').value.trim();
+            const redirectUri = document.getElementById('redirectUri').value.trim();
+
+            if (!appId) {
+                alert('请输入 App ID');
+                return;
+            }
+
+            authState = generateRandomState();
+            localStorage.setItem('oauth_state', authState);
+            localStorage.setItem('app_id', appId);
+
+            const appSecret = document.getElementById('appSecret').value.trim();
+            if (appSecret) {
+                localStorage.setItem('app_secret', appSecret);
+            }
+
+            const authUrl = new URL(CONFIG.OAUTH_URL);
+            authUrl.searchParams.append('app_id', appId);
+            authUrl.searchParams.append('redirect_uri', redirectUri);
+            authUrl.searchParams.append('scope', CONFIG.SCOPES.join(' '));
+            authUrl.searchParams.append('state', authState);
+            authUrl.searchParams.append('response_type', 'code');
+
+            log(`构建授权 URL: ${authUrl.toString()}`);
+            log(`State: ${authState}`);
+            
+            updateStatus('正在跳转到飞书授权页面...', 'info');
+            showStep(1);
+            document.getElementById('step1Info').innerHTML = '<div class="info">授权 URL 已生成，即将跳转...</div>';
+
+            setTimeout(() => {
+                window.location.href = authUrl.toString();
+            }, 1000);
+        }
+
+        async function handleCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const state = urlParams.get('state');
+            const error = urlParams.get('error');
+
+            log(`收到回调 URL: ${window.location.href}`);
+
+            if (error) {
+                const errorDescription = urlParams.get('error_description');
+                log(`授权失败: ${error} - ${errorDescription}`, 'error');
+                updateStatus(`授权失败: ${error}`, 'error');
+                return;
+            }
+
+            if (!code) {
+                log('回调 URL 中缺少 code 参数', 'error');
+                updateStatus('授权失败: 缺少授权码', 'error');
+                return;
+            }
+
+            log(`收到授权码: ${code}`);
+            log(`收到 state: ${state}`);
+
+            const storedState = localStorage.getItem('oauth_state');
+            if (state !== storedState) {
+                log(`State 不匹配! 存储: ${storedState}, 接收: ${state}`, 'error');
+                updateStatus('授权失败: State 不匹配', 'error');
+                return;
+            }
+
+            log('State 验证通过', 'success');
+            updateStatus('授权成功，正在获取 access_token...', 'success');
+            
+            document.getElementById('step1Info').innerHTML = `
+                <div class="success">✅ 授权码获取成功</div>
+                <pre>Code: ${code}</pre>
+            `;
+
+            await exchangeToken(code);
+        }
+
+        async function exchangeToken(code) {
+            const appId = localStorage.getItem('app_id');
+            const appSecret = localStorage.getItem('app_secret');
+            const redirectUri = document.getElementById('redirectUri').value.trim();
+
+            if (!appSecret) {
+                log('缺少 App Secret，无法换取 token', 'error');
+                updateStatus('请输入 App Secret', 'error');
+                document.getElementById('step2Info').innerHTML = '<div class="error">❌ 缺少 App Secret</div>';
+                return;
+            }
+
+            showStep(2);
+            log('开始用授权码换取 access_token...');
+
+            const tokenRequest = {
+                grant_type: 'authorization_code',
+                app_id: appId,
+                app_secret: appSecret,
+                code: code,
+                redirect_uri: redirectUri
+            };
+
+            log(`Token 请求参数: ${JSON.stringify(tokenRequest, null, 2)}`);
+
+            try {
+                const response = await fetch(CONFIG.TOKEN_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(tokenRequest)
+                });
+
+                const data = await response.json();
+                log(`Token 响应: ${JSON.stringify(data, null, 2)}`);
+
+                if (data.code !== 0) {
+                    throw new Error(`换取 token 失败: ${data.msg}`);
+                }
+
+                const { access_token, refresh_token, expires_in } = data.data;
+                log(`Access Token: ${access_token}`, 'success');
+                log(`Refresh Token: ${refresh_token}`, 'success');
+                log(`过期时间: ${expires_in} 秒`, 'success');
+
+                updateStatus('Token 获取成功，正在获取用户信息...', 'success');
+
+                document.getElementById('step2Info').innerHTML = `
+                    <div class="success">✅ Access Token 获取成功</div>
+                    <pre>Access Token: ${access_token}\nRefresh Token: ${refresh_token}\n过期时间: ${expires_in} 秒</pre>
+                `;
+
+                await getUserInfo(access_token);
+
+            } catch (error) {
+                log(`换取 token 失败: ${error.message}`, 'error');
+                updateStatus(`换取 token 失败: ${error.message}`, 'error');
+                document.getElementById('step2Info').innerHTML = `<div class="error">❌ ${error.message}</div>`;
+            }
+        }
+
+        async function getUserInfo(accessToken) {
+            showStep(3);
+            log('开始获取用户信息...');
+
+            try {
+                const response = await fetch(CONFIG.USER_INFO_URL, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+                log(`用户信息响应: ${JSON.stringify(data, null, 2)}`);
+
+                if (data.code !== 0) {
+                    throw new Error(`获取用户信息失败: ${data.msg}`);
+                }
+
+                const userInfo = data.data;
+                log(`用户信息获取成功: ${userInfo.name}`, 'success');
+                updateStatus(`登录成功! 欢迎, ${userInfo.name}`, 'success');
+
+                document.getElementById('step3Info').innerHTML = `
+                    <div class="success">✅ 用户信息获取成功</div>
+                    <pre>${JSON.stringify(userInfo, null, 2)}</pre>
+                `;
+
+            } catch (error) {
+                log(`获取用户信息失败: ${error.message}`, 'error');
+                updateStatus(`获取用户信息失败: ${error.message}`, 'error');
+                document.getElementById('step3Info').innerHTML = `<div class="error">❌ ${error.message}</div>`;
+            }
+        }
+
+        window.onload = function() {
+            log('页面加载完成');
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.has('code') || urlParams.has('error')) {
+                log('检测到 OAuth 回调，开始处理...');
+                handleCallback();
+            } else {
+                log('等待用户开始授权...');
+            }
+        };
+    </script>
+</body>
+</html>

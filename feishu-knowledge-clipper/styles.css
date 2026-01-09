@@ -1,0 +1,213 @@
+/* Styles for Feishu Knowledge Clipper Extension */
+
+/* Global styles */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 14px;
+    color: #333;
+    background-color: #f5f5f5;
+}
+
+.container {
+    width: 350px;
+    padding: 20px;
+    background-color: white;
+}
+
+.view {
+    display: block;
+}
+
+/* Login view */
+#loginView {
+    text-align: center;
+}
+
+#loginView h2 {
+    font-size: 18px;
+    margin-bottom: 10px;
+    color: #333;
+}
+
+#loginView p {
+    margin-bottom: 20px;
+    color: #666;
+    font-size: 14px;
+}
+
+/* Buttons */
+.primary-btn {
+    background-color: #0078d4;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    width: 100%;
+    transition: background-color 0.2s;
+}
+
+.primary-btn:hover {
+    background-color: #005a9e;
+}
+
+.primary-btn:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+}
+
+.secondary-btn {
+    background-color: #ffffff;
+    color: #333;
+    border: 1px solid #d0d0d0;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background-color 0.2s;
+}
+
+.secondary-btn:hover {
+    background-color: #f5f5f5;
+}
+
+/* Main view */
+#mainView h3 {
+    font-size: 16px;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+.section {
+    margin-bottom: 15px;
+}
+
+.section label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+    color: #333;
+}
+
+/* Form elements */
+.select {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    font-size: 14px;
+    background-color: white;
+}
+
+.doc-info {
+    padding: 8px;
+    background-color: #f5f5f5;
+    border-radius: 4px;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+}
+
+#docTitle {
+    font-weight: 500;
+    color: #333;
+}
+
+/* Node tree */
+.node-tree {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    padding: 8px;
+    background-color: white;
+}
+
+.node-tree ul {
+    list-style-type: none;
+    padding-left: 15px;
+}
+
+.node-tree li {
+    margin: 4px 0;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 2px;
+    transition: background-color 0.2s;
+}
+
+.node-tree li:hover {
+    background-color: #f0f0f0;
+}
+
+.node-tree li.selected {
+    background-color: #e6f4ea;
+    color: #137333;
+    font-weight: 500;
+}
+
+/* Actions */
+.actions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+}
+
+/* Status message */
+.status-msg {
+    margin-top: 15px;
+    padding: 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    text-align: center;
+}
+
+.status-msg.success {
+    background-color: #e6f4ea;
+    color: #137333;
+}
+
+.status-msg.error {
+    background-color: #fce8e6;
+    color: #c5221f;
+}
+
+.status-msg.loading {
+    background-color: #e8f0fe;
+    color: #1a73e8;
+}
+
+/* Loading spinner */
+.spinner {
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #0078d4;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    animation: spin 1s linear infinite;
+    display: inline-block;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Utility classes */
+.hidden {
+    display: none !important;
+}
+
+.loading-text {
+    color: #666;
+    font-style: italic;
+}

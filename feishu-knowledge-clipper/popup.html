@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>飞书知识捕手</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- 未登录状态 -->
+    <div id="loginView" class="view">
+      <h2>飞书知识捕手</h2>
+      <p>一键归档文档到知识库</p>
+      <button id="loginBtn" class="primary-btn">登录飞书账号</button>
+    </div>
+
+    <!-- 已登录状态 -->
+    <div id="mainView" class="view" style="display:none;">
+      <h3>归档文档</h3>
+
+      <div class="section">
+        <label>当前文档：</label>
+        <div id="docInfo" class="doc-info">
+          <div id="docTitle">加载中...</div>
+          <div id="docType" style="font-size: 12px; color: #666; margin-top: 4px;"></div>
+          <div id="docPreview" class="doc-preview" style="margin-top: 8px; padding: 8px; background-color: #f9f9f9; border-radius: 4px; font-size: 12px; max-height: 100px; overflow-y: auto;"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <label>选择知识库：</label>
+        <select id="spaceSelect" class="select">
+          <option value="">加载中...</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <label>选择位置：</label>
+        <div id="nodeTree" class="node-tree">
+          <!-- 动态加载目录树 -->
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="archiveBtn" class="primary-btn">确认归档</button>
+        <button id="cancelBtn" class="secondary-btn">取消</button>
+      </div>
+
+      <div id="statusMsg" class="status-msg"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

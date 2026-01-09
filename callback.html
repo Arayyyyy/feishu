@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞书OAuth回调</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        h1 {
+            color: #00d6b9;
+            margin-top: 0;
+        }
+        .info {
+            background-color: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+            text-align: left;
+        }
+        .button {
+            background-color: #00d6b9;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-top: 20px;
+        }
+        .button:hover {
+            background-color: #00b89f;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>飞书OAuth回调处理</h1>
+        <div id="status" class="info">正在处理授权回调...</div>
+        <div id="details"></div>
+        <a href="test-oauth.html" class="button">返回测试页面</a>
+    </div>
+
+    <script>
+        const CONFIG = {
+            TOKEN_URL: '/api/proxy/token',
+            USER_INFO_URL: '/api/proxy/userinfo'
+        };
+
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = type;
+            statusDiv.textContent = message;
+        }
+
+        function showDetails(content) {
+            document.getElementById('details').innerHTML = content;
+        }
+
+        async function handleCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const state = urlParams.get('state');
+            const error = urlParams.get('error');
+
+            console.log('收到回调 URL:', window.location.href);
+
+            if (error) {
+                const errorDescription = urlParams.get('error_description');
+                console.error('授权失败:', error, errorDescription);
+                updateStatus(`授权失败: ${error}`, 'error');
+                showDetails(`<div class="error">错误描述: ${errorDescription || '无'}</div>`);
+                return;
+            }
+
+            if (!code) {
+                console.error('回调 URL 中缺少 code 参数');
+                updateStatus('授权失败: 缺少授权码', 'error');
+                return;
+            }
+
+            console.log('收到授权码:', code);
+            console.log('收到 state:', state);
+
+            const storedState = localStorage.getItem('oauth_state');
+            if (state !== storedState) {
+                console.error('State 不匹配!', { stored: storedState, received: state });
+                updateStatus('授权失败: State 不匹配', 'error');
+                showDetails(`<div class="error">存储的 state: ${storedState}<br>接收的 state: ${state}</div>`);
+                return;
+            }
+
+            console.log('State 验证通过');
+            updateStatus('授权成功，正在获取 access_token...', 'success');
+
+            await exchangeToken(code);
+        }
+
+        async function exchangeToken(code) {
+            let appId = localStorage.getItem('app_id');
+            let appSecret = localStorage.getItem('app_secret');
+            const redirectUri = 'http://localhost:53124/callback.html';
+            
+            // 如果localStorage中没有App ID，尝试从URL参数获取（仅用于调试）
+            if (!appId) {
+                appId = 'cli_a9d938050af81cc9';
+                console.log('使用默认App ID:', appId);
+            }
+
+            // 如果localStorage中没有App Secret，显示输入框
+            if (!appSecret) {
+                console.error('缺少 App Secret');
+                updateStatus('请输入 App Secret', 'error');
+                showDetails(`
+                    <div class="error">缺少 App Secret，无法换取 token</div>
+                    <div style="margin: 10px 0;">
+                        <label>App Secret:</label><br>
+                        <input type="password" id="appSecretInput" style="padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box;">
+                        <button onclick="submitAppSecret('${code}')" style="padding: 8px 16px; margin-top: 5px;">提交</button>
+                    </div>
+                `);
+                return;
+            }
+
+            console.log('开始用授权码换取 access_token...');
+            console.log('App ID:', appId);
+            console.log('App Secret:', appSecret.substring(0, 8) + '...'); // 只显示部分密钥
+
+            const tokenRequest = {
+                grant_type: 'authorization_code',
+                app_id: appId,
+                app_secret: appSecret,
+                code: code,
+                redirect_uri: redirectUri
+            };
+
+            console.log('Token 请求参数:', JSON.stringify(tokenRequest, (key, value) => {
+                // 隐藏敏感信息
+                if (key === 'app_secret') return value.substring(0, 8) + '...';
+                return value;
+            }, 2));
+
+            try {
+                const response = await fetch(CONFIG.TOKEN_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(tokenRequest)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('Token 响应:', data);
+
+                if (data.code !== 0) {
+                    throw new Error(`换取 token 失败: ${data.msg} (错误码: ${data.code})`);
+                }
+
+                const { access_token, refresh_token, expires_in } = data.data;
+                console.log('Access Token:', access_token);
+                console.log('Refresh Token:', refresh_token);
+                console.log('过期时间:', expires_in, '秒');
+
+                updateStatus('Token 获取成功，正在获取用户信息...', 'success');
+
+                showDetails(`
+                    <div class="success">✅ Access Token 获取成功</div>
+                    <pre>Access Token: ${access_token}
+Refresh Token: ${refresh_token}
+过期时间: ${expires_in} 秒</pre>
+                `);
+
+                await getUserInfo(access_token);
+
+            } catch (error) {
+                console.error('换取 token 失败:', error);
+                updateStatus(`换取 token 失败: ${error.message}`, 'error');
+                showDetails(`<div class="error">${error.message}</div>`);
+            }
+        }
+
+        async function getUserInfo(accessToken) {
+            console.log('开始获取用户信息...');
+
+            try {
+                const response = await fetch(CONFIG.USER_INFO_URL, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+                console.log('用户信息响应:', data);
+
+                if (data.code !== 0) {
+                    throw new Error(`获取用户信息失败: ${data.msg}`);
+                }
+
+                const userInfo = data.data;
+                console.log('用户信息获取成功:', userInfo.name);
+                updateStatus(`登录成功! 欢迎, ${userInfo.name}`, 'success');
+
+                showDetails(`
+                    <div class="success">✅ 用户信息获取成功</div>
+                    <pre>${JSON.stringify(userInfo, null, 2)}</pre>
+                `);
+
+                localStorage.setItem('access_token', accessToken);
+                localStorage.setItem('user_info', JSON.stringify(userInfo));
+
+            } catch (error) {
+                console.error('获取用户信息失败:', error);
+                updateStatus(`获取用户信息失败: ${error.message}`, 'error');
+                showDetails(`<div class="error">${error.message}</div>`);
+            }
+        }
+
+        // 提交App Secret并重新尝试
+        function submitAppSecret(code) {
+            const appSecret = document.getElementById('appSecretInput').value.trim();
+            if (!appSecret) {
+                alert('请输入App Secret');
+                return;
+            }
+            
+            // 保存到localStorage
+            localStorage.setItem('app_secret', appSecret);
+            console.log('App Secret已保存到localStorage');
+            
+            // 重新尝试换取token
+            updateStatus('正在尝试换取token...', 'info');
+            showDetails('<div class="info">正在重新尝试...</div>');
+            exchangeToken(code);
+        }
+
+        window.onload = function() {
+            console.log('回调页面加载完成');
+            handleCallback();
+        };
+    </script>
+</body>
+</html>

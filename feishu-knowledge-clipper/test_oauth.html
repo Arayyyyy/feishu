@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞书 OAuth 认证测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #007AFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+    </style>
+</head>
+<body>
+    <h1>飞书 OAuth 认证测试</h1>
+    
+    <div class="test-section">
+        <h2>测试配置</h2>
+        <p>APP_ID: <span id="appId"></span></p>
+        <p>REDIRECT_URI: <span id="redirectUri"></span></p>
+        <p>DEBUG: <span id="debug"></span></p>
+        <button onclick="showConfig()">显示配置</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤 1: 启动 OAuth 流程</h2>
+        <p>点击下方按钮启动飞书 OAuth 授权流程：</p>
+        <button onclick="startOAuth()">启动授权</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤 2: 检查登录状态</h2>
+        <button onclick="checkLogin()">检查登录状态</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤 3: 获取 Token 信息</h2>
+        <button onclick="getTokenInfo()">获取 Token 信息</button>
+        <div id="tokenResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试步骤 4: 清除 Token</h2>
+        <button onclick="clearToken()">清除 Token</button>
+        <div id="clearResult" class="result"></div>
+    </div>
+
+    <script>
+        // 显示配置信息
+        function showConfig() {
+            // 从扩展获取配置信息
+            chrome.runtime.sendMessage({ action: 'getConfig' }, (response) => {
+                if (response.success) {
+                    document.getElementById('appId').textContent = response.data.APP_ID;
+                    document.getElementById('redirectUri').textContent = response.data.REDIRECT_URI;
+                    document.getElementById('debug').textContent = response.data.DEBUG;
+                }
+            });
+        }
+        
+        // 启动 OAuth 流程
+        function startOAuth() {
+            chrome.runtime.sendMessage({ action: 'login' }, (response) => {
+                if (response.success) {
+                    alert('OAuth 授权已启动，请在弹出的窗口中完成授权');
+                } else {
+                    alert('启动授权失败: ' + response.error);
+                }
+            });
+        }
+        
+        // 检查登录状态
+        function checkLogin() {
+            chrome.runtime.sendMessage({ action: 'checkLogin' }, (response) => {
+                const resultDiv = document.getElementById('loginResult');
+                if (response.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = '✅ 登录状态：已登录';
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '❌ 登录状态：未登录';
+                }
+            });
+        }
+        
+        // 获取 Token 信息
+        function getTokenInfo() {
+            chrome.runtime.sendMessage({ action: 'getTokenInfo' }, (response) => {
+                const resultDiv = document.getElementById('tokenResult');
+                if (response.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        <strong>✅ Token 信息：</strong><br>
+                        Access Token: ${response.data.accessToken.substring(0, 20)}...<br>
+                        Refresh Token: ${response.data.refreshToken.substring(0, 20)}...<br>
+                        过期时间: ${new Date(response.data.expiresAt).toLocaleString()}
+                    `;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '❌ 获取 Token 信息失败: ' + response.error;
+                }
+            });
+        }
+        
+        // 清除 Token
+        function clearToken() {
+            chrome.runtime.sendMessage({ action: 'clearToken' }, (response) => {
+                const resultDiv = document.getElementById('clearResult');
+                if (response.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = '✅ Token 已清除';
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '❌ 清除 Token 失败: ' + response.error;
+                }
+            });
+        }
+        
+        // 页面加载时显示配置
+        document.addEventListener('DOMContentLoaded', showConfig);
+    </script>
+</body>
+</html>
